@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>E2W Sales Analysis - Table View</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 15px;
+        }
+        
+        .container {
+            max-width: 100%; /* Stretches across the full screen display */
+            width: 100%;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .upload-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px dashed #667eea;
+            margin-bottom: 25px;
+        }
+        
+        .upload-section label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        input[type="file"],
+        input[type="text"],
+        select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            width: 100%;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            width: 100%;
+            transition: 0.3s;
+        }
+        
+        button:hover {
+            background: #764ba2;
+        }
+        
+        /* Search Section */
+        .search-section {
+            display: none;
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .search-section.show {
+            display: block;
+        }
+        
+        .search-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .search-container input {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        
+        .search-container button {
+            width: auto;
+            padding: 10px 15px;
+            flex: 0;
+        }
+        
+        .search-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .search-options select {
+            margin-bottom: 0;
+        }
+        
+        .search-info {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            color: #333;
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        .search-info.highlight {
+            background: #ffebee;
+            color: #c62828;
+        }
+        
+        .clear-search {
+            background: #ff9800;
+            margin-top: 10px;
+        }
+        
+        .clear-search:hover {
+            background: #e68900;
+        }
+        
+        /* Table Section */
+        .table-section {
+            display: none;
+            margin-top: 20px;
+        }
+        
+        .table-section.show {
+            display: block;
+        }
+        
+        .table-section h2 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .table-info {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+            color: #333;
+            font-weight: bold;
+        }
+        
+        .table-info.search-active {
+            background: #fff3cd;
+        }
+        
+        /* Horizontal & Vertical Scroll Configs for Frozen Headers */
+        .table-wrapper {
+            overflow: auto;
+            max-height: 60vh; /* Limits table area height to activate vertical scrolling */
+            margin-bottom: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border: 1px solid #ddd;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: separate; /* Required for sticky borders to clip nicely */
+            border-spacing: 0;
+            background: white;
+            table-layout: auto;
+        }
+        
+        /* Sticky Header configuration for Multi-level main table */
+        th {
+            background: #667eea;
+            color: white;
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: bold;
+            border-right: 1px solid #556ee6;
+            border-bottom: 1px solid #556ee6;
+            white-space: nowrap; 
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        /* Offset second level row of headers so it aligns perfectly beneath the top level row */
+        #tableHead tr:nth-child(2) th {
+            top: 45px; /* Tracks structural height clearance of top row */
+            z-index: 9;
+        }
+        
+        th.sortable-th {
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+        
+        th.sortable-th:hover {
+            background: #556ee6;
+        }
+        
+        td {
+            padding: 12px 15px;
+            border-right: 1px solid #ddd;
+            border-bottom: 1px solid #ddd;
+            word-wrap: break-word;
+        }
+        
+        tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .table-info-bottom {
+            text-align: center;
+            color: #555;
+            font-size: 14px;
+            margin-top: 15px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        
+        tbody tr:hover {
+            background: #e3f2fd;
+            cursor: pointer;
+        }
+        
+        .action-cell {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        
+        .action-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: 0.2s;
+            width: auto;
+        }
+        
+        .edit-btn {
+            background: #2196F3;
+            color: white;
+        }
+        
+        .edit-btn:hover {
+            background: #1976D2;
+        }
+        
+        .delete-btn {
+            background: #f44336;
+            color: white;
+        }
+        
+        .delete-btn:hover {
+            background: #da190b;
+        }
+        
+        /* Modals style */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        
+        .modal.show {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            max-width: 800px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+        }
+        
+        .modal-content h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: bold;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+        
+        .modal-buttons button {
+            flex: 1;
+        }
+        
+        .cancel-btn {
+            background: #999;
+        }
+        
+        .success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .success.show {
+            display: block;
+        }
+        
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .error.show {
+            display: block;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .button-group button {
+            flex: 1;
+        }
+        
+        .export-btn {
+            background: #4caf50;
+        }
+        
+        .compare-btn {
+            background: #673ab7;
+        }
+        
+        .compare-btn:hover {
+            background: #512da8;
+        }
+
+        /* Header Inline Button Styling */
+        .align-btn {
+            background: #009688;
+            color: white;
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: bold;
+            transition: 0.2s;
+            width: auto;
+            display: block;
+            margin: 0 auto 6px auto;
+            white-space: nowrap;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .align-btn:hover {
+            background: #00796b;
+        }
+
+        /* Comparison Table Frozen Headers Style Configuration */
+        .compare-table th {
+            background: #673ab7;
+            border-right: 1px solid #512da8;
+            border-bottom: 1px solid #512da8;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .compare-table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .compare-table td {
+            font-weight: bold;
+        }
+        .compare-table td:first-child {
+            background-color: #f1f0f7;
+            color: #333;
+            position: sticky;
+            left: 0;
+            z-index: 5;
+        }
+        .section-row {
+            background-color: #e8eaf6 !important;
+            color: #3f51b5;
+            font-weight: 800 !important;
+        }
+        .section-row td {
+            position: sticky;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>E2W Sales Analysis</h1>
+                
+        <div class="success" id="successMessage"></div>
+        <div class="error" id="errorMessage"></div>
+        
+        <div class="upload-section">
+            <label for="csvFile">📁 Choose File (Excel or CSV):</label>
+            <input type="file" id="csvFile" accept=".csv, .xlsx, .xls">
+            <button onclick="uploadAndExtract()">Upload & Display</button>
+        </div>
+        
+        <div class="search-section" id="searchSection">
+            <h3>🔎 Search Records</h3>
+            
+            <div class="search-container">
+                <input type="text" id="searchInput" placeholder="Enter search keyword..." onkeyup="searchRecords()">
+                <button onclick="searchRecords()">Search</button>
+            </div>
+            
+            <div class="search-options">
+                <div>
+                    <label style="margin-bottom: 8px;">Search In Field:</label>
+                    <select id="searchField" onchange="searchRecords()">
+                        <option value="">All Fields</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="margin-bottom: 8px;">Search Type:</label>
+                    <select id="searchType" onchange="searchRecords()">
+                        <option value="contains">Contains</option>
+                        <option value="exact">Exact Match</option>
+                        <option value="starts">Starts With</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="search-info" id="searchInfo">Ready to search</div>
+            <button class="clear-search" onclick="clearSearch()">❌ Clear Search</button>
+        </div>
+        
+        <div class="table-section" id="tableSection">
+            <h2>📋 Data Records</h2>
+            
+            <div class="table-info" id="tableInfo">
+                Total <span id="totalRecords">0</span> records
+            </div>
+            
+            <div class="table-wrapper">
+                <table id="dataTable">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+            
+            <div class="table-info-bottom" id="tableInfoBottom"></div>
+            
+            <div class="button-group">
+                <button class="compare-btn" onclick="openCompareModal()">📊 Compare Selected</button>
+                <button class="export-btn" onclick="exportToCSV()">📥 Export as CSV</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="editModal">
+        <div class="modal-content">
+            <h3>✏️ Edit Record</h3>
+            <form id="editForm"></form>
+            <div class="modal-buttons">
+                <button class="cancel-btn" onclick="closeModal('editModal')">Cancel</button>
+                <button onclick="saveEdit()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="compareModal">
+        <div class="modal-content" style="max-width: 950px;">
+            <h3>📊 Maker Side-by-Side Comparison Matrix</h3>
+            <div class="table-wrapper" style="max-height: 60vh;">
+                <table class="compare-table">
+                    <thead id="compareHead"></thead>
+                    <tbody id="compareBody"></tbody>
+                </table>
+            </div>
+            <div class="modal-buttons">
+                <button class="cancel-btn" onclick="closeModal('compareModal')">Close Comparison View</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        var csvData = [];
+        var filteredData = [];
+        var headers = ['S No', 'Maker', 'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'TOTAL'];
+        var isSearchActive = false;
+        var editingIndex = -1;
+        var selectedUids = new Set(); // Keeps track of selected record IDs securely
+        
+        // Sorting state
+        var currentSortField = '';
+        var isAscending = true;
+        
+        function uploadAndExtract() {
+            var fileInput = document.getElementById("csvFile");
+            var file = fileInput.files[0];
+            
+            if (!file) {
+                showError("Please select a file!");
+                return;
+            }
+            
+            var reader = new FileReader();
+            reader.onload = function(event) {
+                try {
+                    var data = new Uint8Array(event.target.result);
+                    var workbook = XLSX.read(data, {type: 'array'});
+                    
+                    var sheetName = workbook.SheetNames[0];
+                    var worksheet = workbook.Sheets[sheetName];
+                    
+                    var rows = XLSX.utils.sheet_to_json(worksheet, {header: 1, defval: ""});
+                    
+                    csvData = [];
+                    selectedUids.clear();
+                    var uidCounter = 0;
+                    
+                    // Read file content rows starting under the double headers
+                    for (let i = 2; i < rows.length; i++) {
+                        let rowData = rows[i];
+                        if (!rowData || rowData.join("").trim() === "") continue; 
+                        
+                        var row = {};
+                        row['_uid'] = uidCounter++; // unique track identifier
+                        for (let j = 0; j < headers.length; j++) {
+                            row[headers[j]] = rowData[j] !== undefined ? String(rowData[j]).trim() : "";
+                        }
+                        csvData.push(row);
+                    }
+                    
+                    // FALLBACK: If uploaded spreadsheet has 0 data entries, load sample test rows
+                    if (csvData.length === 0) {
+                        var samples = [
+                            {'Maker': 'Ola Electric', 'JAN': '12,500', 'FEB': '13,200', 'MAR': '15,000', 'APR': '11,800', 'MAY': '14,100', 'TOTAL': '66,600'},
+                            {'Maker': 'TVS Motor', 'JAN': '8,200', 'FEB': '9,100', 'MAR': '10,500', 'APR': '8,900', 'MAY': '9,800', 'TOTAL': '46,500'},
+                            {'Maker': 'Ather Energy', 'JAN': '5,400', 'FEB': '6,000', 'MAR': '6,800', 'APR': '5,100', 'MAY': '5,900', 'TOTAL': '29,200'},
+                            {'Maker': 'Bajaj Auto', 'JAN': '4,100', 'FEB': '4,800', 'MAR': '5,200', 'APR': '4,600', 'MAY': '5,000', 'TOTAL': '23,700'}
+                        ];
+                        csvData = samples.map((item, idx) => {
+                            item['_uid'] = idx;
+                            item['S No'] = idx + 1;
+                            return item;
+                        });
+                        showSuccess("Headers recognized! Added sample rows since file contains no records below row 2.");
+                    } else {
+                        showSuccess("File loaded and all records displayed! (" + csvData.length + " records)");
+                    }
+                    
+                    currentSortField = '';
+                    isAscending = true;
+                    isSearchActive = false;
+                    
+                    // Auto-align serial numbers
+                    for (let i = 0; i < csvData.length; i++) {
+                        csvData[i]['S No'] = i + 1;
+                    }
+                    
+                    filteredData = [...csvData];
+                    setupSearch();
+                    displayTable();
+                } catch (error) {
+                    showError("Error processing spreadsheet file: " + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function autoAlignSerialNumbers() {
+            var dataToAlign = isSearchActive ? filteredData : csvData;
+            if(dataToAlign.length === 0) return;
+            
+            for (let i = 0; i < dataToAlign.length; i++) {
+                dataToAlign[i]['S No'] = i + 1;
+            }
+            
+            displayTable();
+            showSuccess("Serial numbers successfully auto-aligned!");
+        }
+        
+        function setupSearch() {
+            var searchField = document.getElementById("searchField");
+            searchField.innerHTML = '<option value="">All Fields</option>';
+            
+            for (let i = 0; i < headers.length; i++) {
+                var option = document.createElement("option");
+                option.value = headers[i];
+                option.textContent = headers[i];
+                searchField.appendChild(option);
+            }
+            document.getElementById("searchSection").classList.add("show");
+        }
+        
+        function getSortIcon(field) {
+            if (currentSortField !== field) {
+                return '<span style="font-size: 11px; opacity: 0.6; margin-left: 5px;">⇅</span>';
+            }
+            return isAscending ? '<span style="margin-left: 5px;">▲</span>' : '<span style="margin-left: 5px;">▼</span>';
+        }
+        
+        function sortTable(field) {
+            if (currentSortField === field) {
+                isAscending = !isAscending;
+            } else {
+                currentSortField = field;
+                isAscending = true;
+            }
+
+            var dataToDisplay = isSearchActive ? filteredData : csvData;
+            
+            dataToDisplay.sort(function(a, b) {
+                var valA = String(a[field] || '').trim();
+                var valB = String(b[field] || '').trim();
+                
+                var numA = parseFloat(valA.replace(/,/g, ''));
+                var numB = parseFloat(valB.replace(/,/g, ''));
+                
+                if (!isNaN(numA) && !isNaN(numB)) {
+                    return isAscending ? numA - numB : numB - numA;
+                }
+                
+                if (valA === '' && !isNaN(numB)) return isAscending ? -1 : 1;
+                if (valB === '' && !isNaN(numA)) return isAscending ? 1 : -1;
+                
+                return isAscending ? 
+                    valA.localeCompare(valB, undefined, { numeric: true, sensitivity: 'base' }) : 
+                    valB.localeCompare(valA, undefined, { numeric: true, sensitivity: 'base' });
+            });
+
+            displayTable();
+        }
+
+        // Handle structural multi-row selection functions
+        function toggleSelectAll(masterCheckbox) {
+            var dataToDisplay = isSearchActive ? filteredData : csvData;
+            dataToDisplay.forEach(row => {
+                if (masterCheckbox.checked) {
+                    selectedUids.add(row._uid);
+                } else {
+                    selectedUids.delete(row._uid);
+                }
+            });
+            displayTable();
+        }
+
+        function handleRowSelect(checkbox, uid) {
+            if (checkbox.checked) {
+                selectedUids.add(uid);
+            } else {
+                selectedUids.delete(uid);
+            }
+            
+            // Sync Master Checkbox status
+            var dataToDisplay = isSearchActive ? filteredData : csvData;
+            var allChecked = dataToDisplay.every(row => selectedUids.has(row._uid));
+            document.getElementById("selectAllCheckbox").checked = allChecked && dataToDisplay.length > 0;
+        }
+        
+        function displayTable() {
+            var dataToDisplay = isSearchActive ? filteredData : csvData;
+            
+            if (dataToDisplay.length === 0 && !isSearchActive) {
+                document.getElementById("tableSection").classList.remove("show");
+                return;
+            }
+            
+            var allChecked = dataToDisplay.length > 0 && dataToDisplay.every(row => selectedUids.has(row._uid));
+            
+            var thead = document.getElementById("tableHead");
+            thead.innerHTML = `
+                <tr>
+                    <th rowspan="2" style="text-align: center; vertical-align: middle; width: 50px;">
+                        <input type="checkbox" id="selectAllCheckbox" ${allChecked ? 'checked' : ''} onclick="toggleSelectAll(this)">
+                    </th>
+                    <th rowspan="2" class="sortable-th" style="text-align: center; vertical-align: middle;" onclick="sortTable('S No')">
+                        <button class="align-btn" onclick="event.stopPropagation(); autoAlignSerialNumbers();">🔢 Auto Align</button>
+                        <div>S No ${getSortIcon('S No')}</div>
+                    </th>
+                    <th rowspan="2" class="sortable-th" style="vertical-align: middle;" onclick="sortTable('Maker')">Maker ${getSortIcon('Maker')}</th>
+                    <th colspan="5" style="text-align: center;">Month Wise</th>
+                    <th rowspan="2" class="sortable-th" style="text-align: center; vertical-align: middle;" onclick="sortTable('TOTAL')">TOTAL ${getSortIcon('TOTAL')}</th>
+                    <th rowspan="2" style="text-align: center; vertical-align: middle;">Actions</th>
+                </tr>
+                <tr>
+                    <th class="sortable-th" style="text-align: center;" onclick="sortTable('JAN')">JAN ${getSortIcon('JAN')}</th>
+                    <th class="sortable-th" style="text-align: center;" onclick="sortTable('FEB')">FEB ${getSortIcon('FEB')}</th>
+                    <th class="sortable-th" style="text-align: center;" onclick="sortTable('MAR')">MAR ${getSortIcon('MAR')}</th>
+                    <th class="sortable-th" style="text-align: center;" onclick="sortTable('APR')">APR ${getSortIcon('APR')}</th>
+                    <th class="sortable-th" style="text-align: center;" onclick="sortTable('MAY')">MAY ${getSortIcon('MAY')}</th>
+                </tr>
+            `;
+            
+            var tbody = document.getElementById("tableBody");
+            tbody.innerHTML = "";
+            
+            if (dataToDisplay.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${headers.length + 2}" style="text-align:center; padding: 30px; font-weight: bold; color: #777;">No records match your search criteria.</td></tr>`;
+            } else {
+                for (let i = 0; i < dataToDisplay.length; i++) {
+                    var rowData = dataToDisplay[i];
+                    var isChecked = selectedUids.has(rowData._uid);
+                    var row = document.createElement("tr");
+                    
+                    // Render selection column checkbox
+                    var selectTd = document.createElement("td");
+                    selectTd.style.textAlign = "center";
+                    selectTd.innerHTML = `<input type="checkbox" ${isChecked ? 'checked' : ''} onclick="handleRowSelect(this, ${rowData._uid})">`;
+                    row.appendChild(selectTd);
+
+                    for (let j = 0; j < headers.length; j++) {
+                        var td = document.createElement("td");
+                        td.textContent = rowData[headers[j]];
+                        
+                        if (['S No', 'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'TOTAL'].includes(headers[j])) {
+                            td.style.textAlign = "center";
+                        }
+                        row.appendChild(td);
+                    }
+                    
+                    var actionTd = document.createElement("td");
+                    actionTd.innerHTML = `
+                        <div class="action-cell">
+                            <button class="action-btn edit-btn" onclick="editRecord(${i})">Edit</button>
+                            <button class="action-btn delete-btn" onclick="deleteRecord(${i})">Delete</button>
+                        </div>
+                    `;
+                    row.appendChild(actionTd);
+                    tbody.appendChild(row);
+                }
+            }
+            
+            var tableInfo = document.getElementById("tableInfo");
+            if (isSearchActive) {
+                tableInfo.classList.add("search-active");
+                tableInfo.innerHTML = `🔍 <strong>Search Results:</strong> <span id="totalRecords">${dataToDisplay.length}</span> record(s)`;
+            } else {
+                tableInfo.classList.remove("search-active");
+                tableInfo.innerHTML = `Total <span id="totalRecords">${dataToDisplay.length}</span> records`;
+            }
+            
+            document.getElementById("tableInfoBottom").innerHTML = 
+                `Showing all <strong>${dataToDisplay.length}</strong> records completely in view`;
+            
+            document.getElementById("tableSection").classList.add("show");
+        }
+
+        // Helper function to clean numbers from comma formatting
+        function cleanNum(val) {
+            if (!val) return 0;
+            var num = parseFloat(String(val).replace(/,/g, ''));
+            return isNaN(num) ? 0 : num;
+        }
+
+        // Advanced Matrix Generator with Analytics (Growth, Share, Peak/Low)
+        function openCompareModal() {
+            if (selectedUids.size < 2) {
+                showError("Please select at least 2 records using checkboxes to run comparison!");
+                return;
+            }
+
+            var chosenRecords = csvData.filter(row => selectedUids.has(row._uid));
+            
+            // Build Side-by-Side Table Headers
+            var compareHead = document.getElementById("compareHead");
+            var headerHtml = `<tr><th style="width: 240px;">Performance Metrics</th>`;
+            chosenRecords.forEach(rec => {
+                headerHtml += `<th style="text-align: center;">${rec['Maker'] || 'Unknown Maker'}</th>`;
+            });
+            headerHtml += `</tr>`;
+            compareHead.innerHTML = headerHtml;
+
+            var compareBody = document.getElementById("compareBody");
+            var bodyHtml = "";
+
+            // 1. Raw Sales Data Section
+            bodyHtml += `<tr class="section-row"><td colspan="${chosenRecords.length + 1}">📈 Monthly Sales Volume</td></tr>`;
+            var months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY'];
+            months.forEach(m => {
+                bodyHtml += `<tr><td>${m} Sales</td>`;
+                chosenRecords.forEach(rec => {
+                    bodyHtml += `<td style="text-align: center;">${rec[m] || '0'}</td>`;
+                });
+                bodyHtml += `</tr>`;
+            });
+
+            // 2. Growth Analytics Section
+            bodyHtml += `<tr class="section-row"><td colspan="${chosenRecords.length + 1}">🔄 Percentage Growth Analysis</td></tr>`;
+            for (let i = 1; i < months.length; i++) {
+                var prevMonth = months[i - 1];
+                var currMonth = months[i];
+                bodyHtml += `<tr><td>${currMonth} Growth (vs ${prevMonth})</td>`;
+                
+                chosenRecords.forEach(rec => {
+                    var prevVal = cleanNum(rec[prevMonth]);
+                    var currVal = cleanNum(rec[currMonth]);
+                    var growth = 0;
+                    if (prevVal > 0) {
+                        growth = ((currVal - prevVal) / prevVal) * 100;
+                    }
+                    var color = growth >= 0 ? '#2e7d32' : '#c62828';
+                    var prefix = growth >= 0 ? '+' : '';
+                    bodyHtml += `<td style="text-align: center; color: ${color};">${prefix}${growth.toFixed(1)}%</td>`;
+                });
+                bodyHtml += `</tr>`;
+            }
+
+            // Average MoM Growth row
+            bodyHtml += `<tr><td>Average MoM Growth Rate</td>`;
+            chosenRecords.forEach(rec => {
+                var totalGrowth = 0;
+                var intervals = 0;
+                for (let i = 1; i < months.length; i++) {
+                    var prevVal = cleanNum(rec[months[i - 1]]);
+                    var currVal = cleanNum(rec[months[i]]);
+                    if (prevVal > 0) {
+                        totalGrowth += ((currVal - prevVal) / prevVal) * 100;
+                        intervals++;
+                    }
+                }
+                var avgGrowth = intervals > 0 ? (totalGrowth / intervals) : 0;
+                var color = avgGrowth >= 0 ? '#2e7d32' : '#c62828';
+                var prefix = avgGrowth >= 0 ? '+' : '';
+                bodyHtml += `<td style="text-align: center; color: ${color};"><strong>${prefix}${avgGrowth.toFixed(1)}%</strong></td>`;
+            });
+            bodyHtml += `</tr>`;
+
+            // 3. Market Summary Indicators
+            bodyHtml += `<tr class="section-row"><td colspan="${chosenRecords.length + 1}">📊 Competitive Intelligence Indicators</td></tr>`;
+            
+            // Total Row
+            bodyHtml += `<tr><td>⭐ Cumulative Volume (Jan-May)</td>`;
+            var poolTotal = 0;
+            chosenRecords.forEach(rec => {
+                poolTotal += cleanNum(rec['TOTAL']);
+            });
+            chosenRecords.forEach(rec => {
+                bodyHtml += `<td style="text-align: center; color: #673ab7;"><strong>${rec['TOTAL'] || '0'}</strong></td>`;
+            });
+            bodyHtml += `</tr>`;
+
+            // Pool Market Share Row
+            bodyHtml += `<tr><td>Segment Share % (Among Selected)</td>`;
+            chosenRecords.forEach(rec => {
+                var share = poolTotal > 0 ? (cleanNum(rec['TOTAL']) / poolTotal) * 100 : 0;
+                bodyHtml += `<td style="text-align: center; color: #009688;"><strong>${share.toFixed(1)}%</strong></td>`;
+            });
+            bodyHtml += `</tr>`;
+
+            // Peak / Low Performance Indicators
+            bodyHtml += `<tr><td>🚀 Peak Sales Month</td>`;
+            chosenRecords.forEach(rec => {
+                var maxVal = -1;
+                var maxMonth = 'N/A';
+                months.forEach(m => {
+                    var val = cleanNum(rec[m]);
+                    if (val > maxVal) {
+                        maxVal = val;
+                        maxMonth = m;
+                    }
+                });
+                bodyHtml += `<td style="text-align: center;">${maxMonth} (${maxVal.toLocaleString()})</td>`;
+            });
+            bodyHtml += `</tr>`;
+
+            bodyHtml += `<tr><td>📉 Lowest Sales Month</td>`;
+            chosenRecords.forEach(rec => {
+                var minVal = Infinity;
+                var minMonth = 'N/A';
+                months.forEach(m => {
+                    var val = cleanNum(rec[m]);
+                    if (val < minVal) {
+                        minVal = val;
+                        minMonth = m;
+                    }
+                });
+                bodyHtml += `<td style="text-align: center;">${minMonth} (${minVal.toLocaleString()})</td>`;
+            });
+            bodyHtml += `</tr>`;
+
+            compareBody.innerHTML = bodyHtml;
+            document.getElementById("compareModal").classList.add("show");
+        }
+        
+        function editRecord(index) {
+            var dataToDisplay = isSearchActive ? filteredData : csvData;
+            editingIndex = index;
+            var record = dataToDisplay[index];
+            
+            var form = document.getElementById("editForm");
+            form.innerHTML = "";
+            
+            for (let key in record) {
+                if (key.startsWith('_')) continue; // skip system properties
+                var div = document.createElement("div");
+                div.className = "form-group";
+                
+                var label = document.createElement("label");
+                label.textContent = key + ":";
+                
+                var input = document.createElement("input");
+                input.type = "text";
+                input.name = key;
+                input.value = record[key];
+                input.id = "edit_" + key;
+                
+                div.appendChild(label);
+                div.appendChild(input);
+                form.appendChild(div);
+            }
+            document.getElementById("editModal").classList.add("show");
+        }
+        
+        function saveEdit() {
+            var dataToDisplay = isSearchActive ? filteredData : csvData;
+            var record = dataToDisplay[editingIndex];
+            
+            for (let key in record) {
+                if (key.startsWith('_')) continue;
+                var input = document.getElementById("edit_" + key);
+                if (input) record[key] = input.value;
+            }
+            
+            closeModal('editModal');
+            displayTable();
+            showSuccess("Record updated successfully!");
+        }
+        
+        function closeModal(id) {
+            document.getElementById(id).classList.remove("show");
+            if (id === 'editModal') editingIndex = -1;
+        }
+        
+        function deleteRecord(index) {
+            if (confirm("Are you sure you want to delete this record?")) {
+                var dataToDisplay = isSearchActive ? filteredData : csvData;
+                var removedItem = dataToDisplay[index];
+                
+                selectedUids.delete(removedItem._uid);
+
+                if (isSearchActive) {
+                    var indexInOriginal = csvData.indexOf(removedItem);
+                    if(indexInOriginal > -1) csvData.splice(indexInOriginal, 1);
+                    filteredData.splice(index, 1);
+                } else {
+                    csvData.splice(index, 1);
+                    filteredData = [...csvData];
+                }
+                
+                var currentArray = isSearchActive ? filteredData : csvData;
+                for (let i = 0; i < currentArray.length; i++) {
+                    currentArray[i]['S No'] = i + 1;
+                }
+                
+                displayTable();
+                showSuccess("Record deleted!");
+            }
+        }
+        
+        function searchRecords() {
+            var searchInput = document.getElementById("searchInput").value.toLowerCase().trim();
+            var searchField = document.getElementById("searchField").value;
+            var searchType = document.getElementById("searchType").value;
+            var searchInfo = document.getElementById("searchInfo");
+            
+            if (searchInput === "") {
+                clearSearch();
+                return;
+            }
+            
+            filteredData = [];
+            for (let i = 0; i < csvData.length; i++) {
+                var row = csvData[i];
+                var found = false;
+                
+                if (searchField === "") {
+                    for (let key in row) {
+                        if (key.startsWith('_')) continue;
+                        if (matchSearch(String(row[key]).toLowerCase(), searchInput, searchType)) {
+                            found = true;
+                            break;
+                        }
+                    }
+                } else {
+                    if (matchSearch(String(row[searchField]).toLowerCase(), searchInput, searchType)) {
+                        found = true;
+                    }
+                }
+                if (found) filteredData.push(row);
+            }
+            
+            isSearchActive = true;
+            
+            if (filteredData.length === 0) {
+                searchInfo.textContent = "❌ No matching records found!";
+                searchInfo.className = "search-info highlight";
+            } else {
+                searchInfo.innerHTML = `✅ Found <strong>${filteredData.length}</strong> record(s)`;
+                searchInfo.className = "search-info";
+            }
+            displayTable();
+        }
+        
+        function matchSearch(text, searchTerm, searchType) {
+            switch(searchType) {
+                case "exact": return text === searchTerm;
+                case "starts": return text.startsWith(searchTerm);
+                case "contains":
+                default: return text.includes(searchTerm);
+            }
+        }
+        
+        function clearSearch() {
+            document.getElementById("searchInput").value = "";
+            document.getElementById("searchField").value = "";
+            document.getElementById("searchType").value = "contains";
+            document.getElementById("searchInfo").textContent = "Ready to search";
+            document.getElementById("searchInfo").className = "search-info";
+            
+            filteredData = [...csvData];
+            isSearchActive = false;
+            displayTable();
+            showSuccess("Search cleared!");
+        }
+        
+        function exportToCSV() {
+            var dataToExport = isSearchActive ? filteredData : csvData;
+            if (dataToExport.length === 0) {
+                alert("No data to export!");
+                return;
+            }
+            
+            var csv = "S No,Maker,Month Wise,,,,,TOTAL\n,,JAN,FEB,MAR,APR,MAY,\n";
+            for (let i = 0; i < dataToExport.length; i++) {
+                var row = [];
+                for (let j = 0; j < headers.length; j++) {
+                    row.push(dataToExport[i][headers[j]]);
+                }
+                csv += row.join(",") + "\n";
+            }
+            
+            var blob = new Blob([csv], { type: "text/csv" });
+            var url = window.URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = isSearchActive ? "search_results.csv" : "e2w_sales_analysis.csv";
+            a.click();
+            showSuccess("Data exported successfully!");
+        }
+        
+        function showSuccess(message) {
+            var successDiv = document.getElementById("successMessage");
+            successDiv.textContent = "✅ " + message;
+            successDiv.classList.add("show");
+            setTimeout(() => successDiv.classList.remove("show"), 4000);
+        }
+        
+        function showError(message) {
+            var errorDiv = document.getElementById("errorMessage");
+            errorDiv.textContent = "❌ " + message;
+            errorDiv.classList.add("show");
+            setTimeout(() => errorDiv.classList.remove("show"), 5000);
+        }
+        
+        window.onclick = function(event) {
+            var editModal = document.getElementById("editModal");
+            var compareModal = document.getElementById("compareModal");
+            if (event.target == editModal) closeModal('editModal');
+            if (event.target == compareModal) closeModal('compareModal');
+        }
+    </script>
+</body>
+</html>
